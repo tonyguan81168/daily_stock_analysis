@@ -44,6 +44,7 @@
 | [实时告警中心](alerts.md) | EventMonitor 基线、告警契约、存储评估和 Phase 边界 |
 | [图片识别 Prompt](image-extract-prompt.md) | 图片识别股票信息的 Prompt 与使用边界 |
 | [OpenClaw Skill 集成](openclaw-skill-integration.md) | OpenClaw / Skill 外部集成说明 |
+| [USO 看涨期权监控脚本](uso-call-option-monitor.md) | 独立脚本：yfinance 拉取期权链、WxPusher 推送、CSV 存档、Windows 定时任务 |
 
 ## 部署与打包
 
