@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - [文档] 新增小白客户端安装与配置指南，说明桌面客户端下载、基础模型配置、新闻源配置和常见问题。
 - [新功能] Web 首页个股分析支持选择策略。
 - [新功能] 新增热点题材、事件驱动、成长质量和预期重估策略。
+- [文档] 新增 `.claude/skills/deepfacelive-install` skill，记录第三方开源实时换脸工具 DeepFaceLive 的安装 / 运行 / 负责任使用指引；仅为独立参考文档，未接入本仓库现有产品链路。
 
 ## [3.17.1] - 2026-05-16
 
