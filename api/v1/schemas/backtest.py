@@ -66,6 +66,55 @@ class BacktestResultsResponse(BaseModel):
     items: List[BacktestResultItem] = Field(default_factory=list)
 
 
+class StrategyBacktestRequest(BaseModel):
+    code: str = Field(..., description="股票代码，如 600519 / hk00700 / AAPL")
+    strategy_name: str = Field(..., description="策略名称，如 ma_cross（均线金叉死叉）/ rsi（RSI 超买超卖）")
+    strategy_params: Dict[str, Any] = Field(default_factory=dict, description="策略参数，随策略不同而不同")
+    start_date: Optional[str] = Field(None, description="起始日期 YYYY-MM-DD（与 days 二选一）")
+    end_date: Optional[str] = Field(None, description="结束日期 YYYY-MM-DD")
+    days: int = Field(250, ge=30, le=3650, description="未指定 start_date 时回溯的交易日数")
+    initial_capital: float = Field(100000.0, gt=0, description="初始资金")
+    commission_rate: float = Field(0.0003, ge=0, le=0.05, description="单边手续费率")
+    stop_loss_pct: Optional[float] = Field(None, gt=0, le=100, description="止损百分比，如 5 表示 -5%")
+    take_profit_pct: Optional[float] = Field(None, gt=0, le=1000, description="止盈百分比，如 10 表示 +10%")
+
+
+class StrategyTradeItem(BaseModel):
+    entry_date: str
+    entry_price: float
+    exit_date: str
+    exit_price: float
+    exit_reason: str
+    return_pct: float
+
+
+class StrategyEquityPoint(BaseModel):
+    date: str
+    equity: float
+
+
+class StrategyBacktestMetrics(BaseModel):
+    total_return_pct: Optional[float] = None
+    num_trades: int = 0
+    win_rate_pct: Optional[float] = None
+    avg_trade_return_pct: Optional[float] = None
+    max_drawdown_pct: Optional[float] = None
+    sharpe_ratio: Optional[float] = None
+
+
+class StrategyBacktestResponse(BaseModel):
+    status: str = Field(..., description="completed / insufficient_data / no_data")
+    code: str
+    data_source: Optional[str] = None
+    strategy_name: str
+    strategy_params: Dict[str, Any] = Field(default_factory=dict)
+    final_equity: Optional[float] = None
+    open_position: Optional[bool] = None
+    trades: List[StrategyTradeItem] = Field(default_factory=list)
+    equity_curve: List[StrategyEquityPoint] = Field(default_factory=list)
+    metrics: StrategyBacktestMetrics = Field(default_factory=StrategyBacktestMetrics)
+
+
 class PerformanceMetrics(BaseModel):
     scope: str
     code: Optional[str] = None
