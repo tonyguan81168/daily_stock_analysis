@@ -77,6 +77,7 @@ class StrategyBacktestRequest(BaseModel):
     commission_rate: float = Field(0.0003, ge=0, le=0.05, description="单边手续费率")
     stop_loss_pct: Optional[float] = Field(None, gt=0, le=100, description="止损百分比，如 5 表示 -5%")
     take_profit_pct: Optional[float] = Field(None, gt=0, le=1000, description="止盈百分比，如 10 表示 +10%")
+    timeframe: str = Field("daily", description="K 线周期：daily（日线）/ weekly（周线，由日线聚合得到）")
 
 
 class StrategyTradeItem(BaseModel):
@@ -117,6 +118,7 @@ class StrategyBacktestResponse(BaseModel):
     data_source: Optional[str] = None
     strategy_name: str
     strategy_params: Dict[str, Any] = Field(default_factory=dict)
+    timeframe: str = "daily"
     final_equity: Optional[float] = None
     open_position: Optional[bool] = None
     current_signal: Optional[str] = Field(None, description="最新一根 K 线的信号：buy / sell / hold")
@@ -135,6 +137,7 @@ class StrategySignalRequest(BaseModel):
     days: int = Field(250, ge=30, le=3650, description="用于计算指标的回溯交易日数")
     stop_loss_pct: Optional[float] = Field(None, gt=0, le=100, description="止损百分比，如 5 表示 -5%")
     take_profit_pct: Optional[float] = Field(None, gt=0, le=1000, description="止盈百分比，如 10 表示 +10%")
+    timeframe: str = Field("daily", description="K 线周期：daily（日线）/ weekly（周线，由日线聚合得到）")
 
 
 class StrategySignalResponse(BaseModel):
@@ -143,6 +146,7 @@ class StrategySignalResponse(BaseModel):
     data_source: Optional[str] = None
     strategy_name: str
     strategy_params: Dict[str, Any] = Field(default_factory=dict)
+    timeframe: str = "daily"
     as_of_date: Optional[str] = None
     last_close: Optional[float] = None
     action: str = Field(..., description="buy_now / sell_now / hold_long / stay_flat / unknown")

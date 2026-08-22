@@ -106,6 +106,7 @@ def run_strategy_backtest(request: StrategyBacktestRequest) -> StrategyBacktestR
             commission_rate=request.commission_rate,
             stop_loss_pct=request.stop_loss_pct,
             take_profit_pct=request.take_profit_pct,
+            timeframe=request.timeframe,
         )
         return StrategyBacktestResponse(**result)
     except ValueError as exc:
@@ -148,6 +149,7 @@ def get_strategy_signal(request: StrategySignalRequest) -> StrategySignalRespons
             days=request.days,
             stop_loss_pct=request.stop_loss_pct,
             take_profit_pct=request.take_profit_pct,
+            timeframe=request.timeframe,
         )
         return StrategySignalResponse(**result)
     except ValueError as exc:

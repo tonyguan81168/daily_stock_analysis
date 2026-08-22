@@ -18,6 +18,7 @@ from src.core.strategy_backtest_engine import (
     StrategyBacktestEngine,
     build_strategy,
 )
+from src.core.timeframe import resample_daily_bars_to_weekly
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,11 @@ class StrategyBacktestService:
         commission_rate: float = 0.0003,
         stop_loss_pct: Optional[float] = None,
         take_profit_pct: Optional[float] = None,
+        timeframe: str = "daily",
     ) -> Dict[str, Any]:
+        if timeframe not in ("daily", "weekly"):
+            raise ValueError(f"unknown timeframe '{timeframe}', expected 'daily' or 'weekly'")
+
         strategy = build_strategy(strategy_name, strategy_params or {})
 
         df, source = self._fetcher.get_daily_data(
@@ -69,6 +74,7 @@ class StrategyBacktestService:
                 "data_source": source,
                 "strategy_name": strategy_name,
                 "strategy_params": strategy_params or {},
+                "timeframe": timeframe,
                 "final_equity": None,
                 "open_position": False,
                 "current_signal": "hold",
@@ -82,7 +88,7 @@ class StrategyBacktestService:
 
         bars = [
             _Bar(
-                date=self._format_date(row["date"]),
+                date=row["date"],
                 open_=row.get("open"),
                 high=row.get("high"),
                 low=row.get("low"),
@@ -91,6 +97,12 @@ class StrategyBacktestService:
             )
             for _, row in df.iterrows()
         ]
+
+        if timeframe == "weekly":
+            bars = resample_daily_bars_to_weekly(bars)
+
+        for bar in bars:
+            bar.date = self._format_date(bar.date)
 
         config = StrategyBacktestConfig(
             initial_capital=initial_capital,
@@ -103,6 +115,7 @@ class StrategyBacktestService:
         result["data_source"] = source
         result["strategy_name"] = strategy_name
         result["strategy_params"] = strategy_params or {}
+        result["timeframe"] = timeframe
         return result
 
     def get_current_recommendation(
@@ -114,6 +127,7 @@ class StrategyBacktestService:
         days: int = 250,
         stop_loss_pct: Optional[float] = None,
         take_profit_pct: Optional[float] = None,
+        timeframe: str = "daily",
     ) -> Dict[str, Any]:
         """Run the strategy through the latest available bar and report today's action.
 
@@ -128,6 +142,7 @@ class StrategyBacktestService:
             days=days,
             stop_loss_pct=stop_loss_pct,
             take_profit_pct=take_profit_pct,
+            timeframe=timeframe,
         )
 
         if result["status"] != "completed":
@@ -137,6 +152,7 @@ class StrategyBacktestService:
                 "data_source": result.get("data_source"),
                 "strategy_name": strategy_name,
                 "strategy_params": strategy_params or {},
+                "timeframe": timeframe,
                 "as_of_date": None,
                 "last_close": None,
                 "action": "unknown",
@@ -166,6 +182,7 @@ class StrategyBacktestService:
             "data_source": result.get("data_source"),
             "strategy_name": strategy_name,
             "strategy_params": strategy_params or {},
+            "timeframe": timeframe,
             "as_of_date": as_of_date,
             "last_close": last_close,
             "action": action,

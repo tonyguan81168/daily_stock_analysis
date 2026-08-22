@@ -87,6 +87,29 @@ class StrategyBacktestServiceTestCase(unittest.TestCase):
 
         self.assertIsNone(fake.last_call)
 
+    def test_run_unknown_timeframe_raises_before_fetching(self):
+        fake = _FakeDataFetcherManager(_make_df([10, 11, 12]))
+        service = StrategyBacktestService(data_fetcher_manager=fake)
+
+        with self.assertRaises(ValueError):
+            service.run(code="600519", strategy_name="ma_cross", timeframe="monthly")
+
+        self.assertIsNone(fake.last_call)
+
+    def test_run_weekly_timeframe_resamples_bars(self):
+        # 21 daily closes starting Monday 2024-01-01 -> 3 full ISO weeks.
+        closes = [10 + i * 0.3 for i in range(21)]
+        fake = _FakeDataFetcherManager(_make_df(closes))
+        service = StrategyBacktestService(data_fetcher_manager=fake)
+
+        daily_result = service.run(code="002428", strategy_name="ma_cross", timeframe="daily")
+        weekly_result = service.run(code="002428", strategy_name="ma_cross", timeframe="weekly")
+
+        self.assertEqual(daily_result["timeframe"], "daily")
+        self.assertEqual(weekly_result["timeframe"], "weekly")
+        self.assertEqual(len(daily_result["equity_curve"]), 21)
+        self.assertEqual(len(weekly_result["equity_curve"]), 3)
+
 
 class StrategyBacktestServiceSignalTestCase(unittest.TestCase):
     def test_recommendation_buy_now_when_position_opened_on_last_bar(self):
