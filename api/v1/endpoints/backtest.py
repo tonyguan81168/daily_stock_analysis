@@ -16,9 +16,14 @@ from api.v1.schemas.backtest import (
     BacktestResultItem,
     BacktestResultsResponse,
     PerformanceMetrics,
+    StrategyBacktestRequest,
+    StrategyBacktestResponse,
+    StrategySignalRequest,
+    StrategySignalResponse,
 )
 from api.v1.schemas.common import ErrorResponse
 from src.services.backtest_service import BacktestService
+from src.services.strategy_backtest_service import StrategyBacktestService
 from src.storage import DatabaseManager
 
 logger = logging.getLogger(__name__)
@@ -69,6 +74,94 @@ def run_backtest(
         raise HTTPException(
             status_code=500,
             detail={"error": "internal_error", "message": f"回测执行失败: {str(exc)}"},
+        )
+
+
+@router.post(
+    "/strategy",
+    response_model=StrategyBacktestResponse,
+    responses={
+        200: {"description": "策略回测完成"},
+        400: {"description": "参数错误", "model": ErrorResponse},
+        500: {"description": "服务器错误", "model": ErrorResponse},
+    },
+    summary="自定义规则策略回测",
+    description=(
+        "基于历史行情数据模拟自定义买卖规则（如均线金叉死叉 ma_cross、RSI 超买超卖 rsi），"
+        "支持止损止盈，返回交易记录、资金曲线与收益率/胜率/最大回撤/夏普比率等指标。"
+        "计算结果不持久化，与基于历史分析记录的 /run 回测互不影响。"
+    ),
+)
+def run_strategy_backtest(request: StrategyBacktestRequest) -> StrategyBacktestResponse:
+    try:
+        service = StrategyBacktestService()
+        result = service.run(
+            code=request.code,
+            strategy_name=request.strategy_name,
+            strategy_params=request.strategy_params,
+            start_date=request.start_date,
+            end_date=request.end_date,
+            days=request.days,
+            initial_capital=request.initial_capital,
+            commission_rate=request.commission_rate,
+            stop_loss_pct=request.stop_loss_pct,
+            take_profit_pct=request.take_profit_pct,
+            timeframe=request.timeframe,
+        )
+        return StrategyBacktestResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "invalid_params", "message": str(exc)},
+        )
+    except Exception as exc:
+        logger.error(f"策略回测失败: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "internal_error", "message": f"策略回测失败: {str(exc)}"},
+        )
+
+
+@router.post(
+    "/strategy/signal",
+    response_model=StrategySignalResponse,
+    responses={
+        200: {"description": "当前信号计算完成"},
+        400: {"description": "参数错误", "model": ErrorResponse},
+        500: {"description": "服务器错误", "model": ErrorResponse},
+    },
+    summary="策略当前信号",
+    description=(
+        "基于最新行情，判断给定策略（如 ma_cross、rsi）在最近一根 K 线上的动作：\n"
+        "buy_now（今日新开仓）/ sell_now（今日止损止盈或信号平仓）/ "
+        "hold_long（延续持有已有仓位）/ stay_flat（空仓观望）。\n"
+        "与 /strategy 回测使用同一套模拟规则，只是只看最后一根 K 线的结果；"
+        "止损止盈价格仅供参考，不构成投资建议。"
+    ),
+)
+def get_strategy_signal(request: StrategySignalRequest) -> StrategySignalResponse:
+    try:
+        service = StrategyBacktestService()
+        result = service.get_current_recommendation(
+            code=request.code,
+            strategy_name=request.strategy_name,
+            strategy_params=request.strategy_params,
+            days=request.days,
+            stop_loss_pct=request.stop_loss_pct,
+            take_profit_pct=request.take_profit_pct,
+            timeframe=request.timeframe,
+        )
+        return StrategySignalResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "invalid_params", "message": str(exc)},
+        )
+    except Exception as exc:
+        logger.error(f"策略信号计算失败: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "internal_error", "message": f"策略信号计算失败: {str(exc)}"},
         )
 
 

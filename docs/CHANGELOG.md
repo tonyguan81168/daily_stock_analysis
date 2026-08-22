@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - [文档] 新增小白客户端安装与配置指南，说明桌面客户端下载、基础模型配置、新闻源配置和常见问题。
 - [新功能] Web 首页个股分析支持选择策略。
 - [新功能] 新增热点题材、事件驱动、成长质量和预期重估策略。
+- [新功能] 新增自定义规则策略回测引擎（均线金叉死叉 ma_cross、RSI 超买超卖 rsi），支持止损止盈模拟，输出收益率/胜率/最大回撤/夏普比率等指标；提供 `POST /api/v1/backtest/strategy` 接口，计算结果不持久化，与既有基于历史分析记录的回测（`/api/v1/backtest/run`）互不影响。
+- [新功能] 策略回测引擎新增"当前信号"能力：`POST /api/v1/backtest/strategy/signal` 复用同一套模拟规则，只判断最近一根 K 线应执行的动作（buy_now/sell_now/hold_long/stay_flat），并给出持仓的浮动盈亏与止损止盈参考价；止损止盈仍为用户指定百分比模拟，不构成投资建议。
+- [新功能] 策略回测引擎新增日线转周线聚合（`src/core/timeframe.py`），`POST /api/v1/backtest/strategy` 与 `/strategy/signal` 均新增 `timeframe` 参数（daily/weekly），支持"周线做波段"场景在不改动引擎逻辑的前提下于周线粒度评估策略。
 
 ## [3.17.1] - 2026-05-16
 
