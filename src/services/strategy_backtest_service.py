@@ -71,6 +71,10 @@ class StrategyBacktestService:
                 "strategy_params": strategy_params or {},
                 "final_equity": None,
                 "open_position": False,
+                "current_signal": "hold",
+                "last_close": None,
+                "last_date": None,
+                "open_trade": None,
                 "trades": [],
                 "equity_curve": [],
                 "metrics": {},
@@ -100,6 +104,73 @@ class StrategyBacktestService:
         result["strategy_name"] = strategy_name
         result["strategy_params"] = strategy_params or {}
         return result
+
+    def get_current_recommendation(
+        self,
+        *,
+        code: str,
+        strategy_name: str,
+        strategy_params: Optional[Dict[str, Any]] = None,
+        days: int = 250,
+        stop_loss_pct: Optional[float] = None,
+        take_profit_pct: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Run the strategy through the latest available bar and report today's action.
+
+        This reuses ``run()`` end-to-end (same simulation, same rules) and
+        only interprets its tail: whether a position was opened/closed on the
+        most recent bar, or an existing position should simply be held.
+        """
+        result = self.run(
+            code=code,
+            strategy_name=strategy_name,
+            strategy_params=strategy_params,
+            days=days,
+            stop_loss_pct=stop_loss_pct,
+            take_profit_pct=take_profit_pct,
+        )
+
+        if result["status"] != "completed":
+            return {
+                "status": result["status"],
+                "code": code,
+                "data_source": result.get("data_source"),
+                "strategy_name": strategy_name,
+                "strategy_params": strategy_params or {},
+                "as_of_date": None,
+                "last_close": None,
+                "action": "unknown",
+                "open_trade": None,
+            }
+
+        as_of_date = result["last_date"]
+        last_close = result["last_close"]
+        open_trade = result["open_trade"]
+        trades = result["trades"]
+
+        entered_today = bool(open_trade) and open_trade["entry_date"] == as_of_date
+        exited_today = bool(trades) and trades[-1]["exit_date"] == as_of_date
+
+        if entered_today:
+            action = "buy_now"
+        elif exited_today:
+            action = "sell_now"
+        elif result["open_position"]:
+            action = "hold_long"
+        else:
+            action = "stay_flat"
+
+        return {
+            "status": "completed",
+            "code": code,
+            "data_source": result.get("data_source"),
+            "strategy_name": strategy_name,
+            "strategy_params": strategy_params or {},
+            "as_of_date": as_of_date,
+            "last_close": last_close,
+            "action": action,
+            "open_trade": open_trade,
+        }
 
     @staticmethod
     def _format_date(value: Any) -> str:

@@ -18,6 +18,8 @@ from api.v1.schemas.backtest import (
     PerformanceMetrics,
     StrategyBacktestRequest,
     StrategyBacktestResponse,
+    StrategySignalRequest,
+    StrategySignalResponse,
 )
 from api.v1.schemas.common import ErrorResponse
 from src.services.backtest_service import BacktestService
@@ -116,6 +118,48 @@ def run_strategy_backtest(request: StrategyBacktestRequest) -> StrategyBacktestR
         raise HTTPException(
             status_code=500,
             detail={"error": "internal_error", "message": f"策略回测失败: {str(exc)}"},
+        )
+
+
+@router.post(
+    "/strategy/signal",
+    response_model=StrategySignalResponse,
+    responses={
+        200: {"description": "当前信号计算完成"},
+        400: {"description": "参数错误", "model": ErrorResponse},
+        500: {"description": "服务器错误", "model": ErrorResponse},
+    },
+    summary="策略当前信号",
+    description=(
+        "基于最新行情，判断给定策略（如 ma_cross、rsi）在最近一根 K 线上的动作：\n"
+        "buy_now（今日新开仓）/ sell_now（今日止损止盈或信号平仓）/ "
+        "hold_long（延续持有已有仓位）/ stay_flat（空仓观望）。\n"
+        "与 /strategy 回测使用同一套模拟规则，只是只看最后一根 K 线的结果；"
+        "止损止盈价格仅供参考，不构成投资建议。"
+    ),
+)
+def get_strategy_signal(request: StrategySignalRequest) -> StrategySignalResponse:
+    try:
+        service = StrategyBacktestService()
+        result = service.get_current_recommendation(
+            code=request.code,
+            strategy_name=request.strategy_name,
+            strategy_params=request.strategy_params,
+            days=request.days,
+            stop_loss_pct=request.stop_loss_pct,
+            take_profit_pct=request.take_profit_pct,
+        )
+        return StrategySignalResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "invalid_params", "message": str(exc)},
+        )
+    except Exception as exc:
+        logger.error(f"策略信号计算失败: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "internal_error", "message": f"策略信号计算失败: {str(exc)}"},
         )
 
 

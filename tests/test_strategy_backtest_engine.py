@@ -180,6 +180,40 @@ class StrategyBacktestEngineTestCase(unittest.TestCase):
         self.assertEqual(result["trades"], [])
         self.assertEqual(result["final_equity"], 100000)
         self.assertFalse(result["open_position"])
+        self.assertIsNone(result["open_trade"])
+        self.assertEqual(result["current_signal"], "hold")
+
+    def test_open_trade_reported_when_position_still_open_at_end(self):
+        # Golden cross at index 4 (entry price 14, see test_stop_loss_triggers_before_signal_exit),
+        # then price keeps rising with no death cross and no stop/take-profit configured.
+        strategy = MACrossStrategy(fast_period=2, slow_period=3)
+        closes = [12, 10, 8, 11, 14, 16, 18, 20]
+        bars = make_bars(closes)
+        result = StrategyBacktestEngine.run(
+            bars=bars,
+            strategy=strategy,
+            config=StrategyBacktestConfig(initial_capital=100000, commission_rate=0.0, stop_loss_pct=5.0),
+        )
+        self.assertTrue(result["open_position"])
+        self.assertIsNotNone(result["open_trade"])
+        open_trade = result["open_trade"]
+        self.assertEqual(open_trade["entry_price"], 14)
+        self.assertEqual(open_trade["last_close"], closes[-1])
+        self.assertAlmostEqual(open_trade["unrealized_return_pct"], (20 - 14) / 14 * 100, places=6)
+        self.assertAlmostEqual(open_trade["stop_loss_price"], 14 * 0.95, places=6)
+        self.assertIsNone(open_trade["take_profit_price"])
+        self.assertEqual(result["last_close"], closes[-1])
+        self.assertEqual(result["last_date"], bars[-1].date)
+
+    def test_current_signal_reflects_last_bar(self):
+        strategy = MACrossStrategy(fast_period=2, slow_period=3)
+        closes = [12, 10, 8, 11, 14, 16, 18, 20]
+        bars = make_bars(closes)
+        result = StrategyBacktestEngine.run(
+            bars=bars, strategy=strategy, config=StrategyBacktestConfig(initial_capital=100000, commission_rate=0.0)
+        )
+        strategy_signals = strategy.generate_signals(closes)
+        self.assertEqual(result["current_signal"], strategy_signals[-1])
 
 
 if __name__ == "__main__":

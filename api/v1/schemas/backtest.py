@@ -102,6 +102,15 @@ class StrategyBacktestMetrics(BaseModel):
     sharpe_ratio: Optional[float] = None
 
 
+class StrategyOpenTrade(BaseModel):
+    entry_date: str
+    entry_price: float
+    last_close: float
+    unrealized_return_pct: float
+    stop_loss_price: Optional[float] = None
+    take_profit_price: Optional[float] = None
+
+
 class StrategyBacktestResponse(BaseModel):
     status: str = Field(..., description="completed / insufficient_data / no_data")
     code: str
@@ -110,9 +119,34 @@ class StrategyBacktestResponse(BaseModel):
     strategy_params: Dict[str, Any] = Field(default_factory=dict)
     final_equity: Optional[float] = None
     open_position: Optional[bool] = None
+    current_signal: Optional[str] = Field(None, description="最新一根 K 线的信号：buy / sell / hold")
+    last_close: Optional[float] = None
+    last_date: Optional[str] = None
+    open_trade: Optional[StrategyOpenTrade] = None
     trades: List[StrategyTradeItem] = Field(default_factory=list)
     equity_curve: List[StrategyEquityPoint] = Field(default_factory=list)
     metrics: StrategyBacktestMetrics = Field(default_factory=StrategyBacktestMetrics)
+
+
+class StrategySignalRequest(BaseModel):
+    code: str = Field(..., description="股票代码，如 002428 / 600519 / hk00700 / AAPL")
+    strategy_name: str = Field(..., description="策略名称，如 ma_cross / rsi")
+    strategy_params: Dict[str, Any] = Field(default_factory=dict, description="策略参数")
+    days: int = Field(250, ge=30, le=3650, description="用于计算指标的回溯交易日数")
+    stop_loss_pct: Optional[float] = Field(None, gt=0, le=100, description="止损百分比，如 5 表示 -5%")
+    take_profit_pct: Optional[float] = Field(None, gt=0, le=1000, description="止盈百分比，如 10 表示 +10%")
+
+
+class StrategySignalResponse(BaseModel):
+    status: str = Field(..., description="completed / insufficient_data / no_data")
+    code: str
+    data_source: Optional[str] = None
+    strategy_name: str
+    strategy_params: Dict[str, Any] = Field(default_factory=dict)
+    as_of_date: Optional[str] = None
+    last_close: Optional[float] = None
+    action: str = Field(..., description="buy_now / sell_now / hold_long / stay_flat / unknown")
+    open_trade: Optional[StrategyOpenTrade] = None
 
 
 class PerformanceMetrics(BaseModel):

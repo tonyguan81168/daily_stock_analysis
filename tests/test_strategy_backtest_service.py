@@ -88,5 +88,64 @@ class StrategyBacktestServiceTestCase(unittest.TestCase):
         self.assertIsNone(fake.last_call)
 
 
+class StrategyBacktestServiceSignalTestCase(unittest.TestCase):
+    def test_recommendation_buy_now_when_position_opened_on_last_bar(self):
+        # Same golden-cross fixture as the engine tests: cross fires on the last bar.
+        closes = [12, 10, 8, 11, 14]
+        fake = _FakeDataFetcherManager(_make_df(closes))
+        service = StrategyBacktestService(data_fetcher_manager=fake)
+
+        rec = service.get_current_recommendation(
+            code="002428",
+            strategy_name="ma_cross",
+            strategy_params={"fast_period": 2, "slow_period": 3},
+            stop_loss_pct=5.0,
+        )
+
+        self.assertEqual(rec["status"], "completed")
+        self.assertEqual(rec["action"], "buy_now")
+        self.assertIsNotNone(rec["open_trade"])
+        self.assertEqual(rec["open_trade"]["entry_price"], 14)
+        self.assertAlmostEqual(rec["open_trade"]["stop_loss_price"], 14 * 0.95, places=6)
+
+    def test_recommendation_hold_long_when_position_opened_earlier(self):
+        closes = [12, 10, 8, 11, 14, 16, 18]
+        fake = _FakeDataFetcherManager(_make_df(closes))
+        service = StrategyBacktestService(data_fetcher_manager=fake)
+
+        rec = service.get_current_recommendation(
+            code="002428",
+            strategy_name="ma_cross",
+            strategy_params={"fast_period": 2, "slow_period": 3},
+        )
+
+        self.assertEqual(rec["action"], "hold_long")
+        self.assertIsNotNone(rec["open_trade"])
+        self.assertEqual(rec["open_trade"]["entry_price"], 14)
+
+    def test_recommendation_stay_flat_when_never_triggered(self):
+        closes = [100 + i * 0.01 for i in range(10)]
+        fake = _FakeDataFetcherManager(_make_df(closes))
+        service = StrategyBacktestService(data_fetcher_manager=fake)
+
+        rec = service.get_current_recommendation(
+            code="002428",
+            strategy_name="ma_cross",
+            strategy_params={"fast_period": 50, "slow_period": 100},
+        )
+
+        self.assertEqual(rec["action"], "stay_flat")
+        self.assertIsNone(rec["open_trade"])
+
+    def test_recommendation_no_data_status_passthrough(self):
+        fake = _FakeDataFetcherManager(pd.DataFrame())
+        service = StrategyBacktestService(data_fetcher_manager=fake)
+
+        rec = service.get_current_recommendation(code="002428", strategy_name="rsi")
+
+        self.assertEqual(rec["status"], "no_data")
+        self.assertEqual(rec["action"], "unknown")
+
+
 if __name__ == "__main__":
     unittest.main()

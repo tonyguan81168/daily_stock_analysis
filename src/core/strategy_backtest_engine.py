@@ -182,6 +182,10 @@ class StrategyBacktestEngine:
                 "status": "insufficient_data",
                 "final_equity": config.initial_capital,
                 "open_position": False,
+                "current_signal": "hold",
+                "last_close": None,
+                "last_date": None,
+                "open_trade": None,
                 "trades": [],
                 "equity_curve": [],
                 "metrics": {},
@@ -250,10 +254,30 @@ class StrategyBacktestEngine:
             equity_curve=equity_curve,
         )
 
+        open_trade = None
+        if shares > 0 and entry_price is not None:
+            last_close = closes[-1]
+            open_trade = {
+                "entry_date": entry_date,
+                "entry_price": entry_price,
+                "last_close": last_close,
+                "unrealized_return_pct": (last_close - entry_price) / entry_price * 100,
+                "stop_loss_price": (
+                    entry_price * (1 - config.stop_loss_pct / 100) if config.stop_loss_pct is not None else None
+                ),
+                "take_profit_price": (
+                    entry_price * (1 + config.take_profit_pct / 100) if config.take_profit_pct is not None else None
+                ),
+            }
+
         return {
             "status": "completed",
             "final_equity": final_equity,
             "open_position": shares > 0,
+            "current_signal": signals[-1] if signals else "hold",
+            "last_close": closes[-1],
+            "last_date": bars[-1].date,
+            "open_trade": open_trade,
             "trades": trades,
             "equity_curve": equity_curve,
             "metrics": metrics,
